@@ -968,6 +968,9 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	if (ationArray == nullptr || ationArray->count() == 0)
 		return nullptr;
 
+	if (fps == 0)
+		return nullptr;
+
 	Vector<SpriteFrame *> spriteFrames;
 	Vector<FiniteTimeAction *> list;
 	Animation *tempAnimation;
@@ -987,14 +990,24 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 			if (key == "f")
 			{
 				auto frame = getSpriteFrame(keyValue);
-				spriteFrames.pushBack(frame);
+				if (frame)
+				{
+					spriteFrames.pushBack(frame);
+				}
+				else
+				{
+					CCLOG("createAnimation: missing sprite frame: %s", keyValue.c_str());
+				}
 			}
 			else
 			{
-				tempAnimation = Animation::createWithSpriteFrames(spriteFrames, 1.0f / fps);
-				tempAction = Animate::create(tempAnimation);
-
-				list.pushBack(tempAction);
+				if (!spriteFrames.empty())
+				{
+					tempAnimation = Animation::createWithSpriteFrames(spriteFrames, 1.0f / fps);
+					tempAction = Animate::create(tempAnimation);
+					if (tempAction)
+						list.pushBack(tempAction);
+				}
 				if (key == "setAttackBox")
 				{
 					auto call = CallFunc::create(std::bind(&CharacterBase::setAttackBox, this, keyValue));
@@ -1119,9 +1132,12 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 				}
 				else if (key == "setShadow")
 				{
-					auto frame = spriteFrames.at(spriteFrames.size() - 1);
+					if (!spriteFrames.empty())
+				{
+					auto frame = spriteFrames.back();
 					auto call = CallFunc::create(std::bind(&CharacterBase::setShadow, this, frame));
 					list.pushBack(call);
+				}
 				}
 				else if (key == "setTransform")
 				{
@@ -1158,6 +1174,9 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 
 	if (isLoop)
 	{
+		if (list.empty())
+			return nullptr;
+
 		seq = RepeatForever::create(Sequence::create(list));
 	}
 	else
@@ -1167,6 +1186,9 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 			auto call = CallFunc::create(std::bind(&CharacterBase::idle, this));
 			list.pushBack(call);
 		}
+
+		if (list.empty())
+			return nullptr;
 
 		seq = Sequence::create(list);
 	}
